@@ -1,0 +1,911 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV</title>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#101116;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+
+header{
+ height:66px;
+ background:#191a22;
+ display:flex;
+ align-items:center;
+ padding:0 24px;
+ border-bottom:1px solid #292a35;
+}
+
+.logo{
+ font-size:25px;
+ font-weight:bold;
+ letter-spacing:1px;
+}
+
+.logo span{color:#8975ff}
+
+.status{
+ margin-left:auto;
+ color:#aaa;
+ font-size:12px;
+}
+
+main{
+ display:grid;
+ grid-template-columns:235px 1fr;
+ min-height:calc(100vh - 66px);
+}
+
+aside{
+ background:#171820;
+ padding:18px;
+ border-right:1px solid #292a35;
+}
+
+.content{
+ padding:23px;
+ min-width:0;
+}
+
+button{
+ border:0;
+ cursor:pointer;
+ color:white;
+ background:#292a38;
+ padding:11px 13px;
+ border-radius:8px;
+}
+
+button:hover{background:#5141a5}
+
+.primary{
+ background:#7159ec;
+ width:100%;
+ margin-bottom:10px;
+}
+
+input,select{
+ background:#22232d;
+ border:1px solid #343542;
+ color:white;
+ padding:12px;
+ border-radius:8px;
+ width:100%;
+ outline:none;
+}
+
+input:focus,select:focus{
+ border-color:#8975ff;
+}
+
+h3{
+ font-size:12px;
+ color:#9293a3;
+ margin:23px 0 12px;
+}
+
+.category{
+ display:block;
+ width:100%;
+ text-align:left;
+ background:transparent;
+ margin:3px 0;
+}
+
+.category.active{
+ background:#302956;
+ color:#b9aaff;
+}
+
+.file{display:none}
+
+.toolbar{
+ display:flex;
+ gap:10px;
+ margin-bottom:20px;
+ flex-wrap:wrap;
+}
+
+.toolbar input{flex:1;min-width:160px}
+.toolbar select{width:auto;min-width:130px}
+
+.player{
+ background:#050506;
+ border-radius:13px;
+ overflow:hidden;
+ aspect-ratio:16/9;
+ max-height:480px;
+ position:relative;
+}
+
+video{
+ width:100%;
+ height:100%;
+ display:block;
+}
+
+.now{
+ margin:14px 0 23px;
+ color:#aaa;
+ font-size:14px;
+}
+
+.section-title{
+ font-size:19px;
+ margin:0 0 16px;
+}
+
+.channel-grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+ gap:12px;
+}
+
+.channel{
+ background:#1b1c25;
+ border:1px solid #292a35;
+ padding:14px;
+ border-radius:11px;
+ cursor:pointer;
+ position:relative;
+ min-width:0;
+}
+
+.channel:hover,.channel.selected{
+ border-color:#806aff;
+ background:#252333;
+}
+
+.channel img,.placeholder{
+ width:45px;
+ height:45px;
+ object-fit:contain;
+ margin-bottom:12px;
+}
+
+.placeholder{
+ background:#343044;
+ border-radius:10px;
+ display:grid;
+ place-items:center;
+ font-size:18px;
+}
+
+.channel-name{
+ font-size:14px;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+
+.channel-group{
+ font-size:11px;
+ color:#9293a3;
+ margin-top:6px;
+}
+
+.favorite{
+ position:absolute;
+ right:9px;
+ top:9px;
+ background:#292a38;
+ padding:5px 8px;
+}
+
+.empty{
+ text-align:center;
+ color:#9293a3;
+ padding:45px 10px;
+ grid-column:1/-1;
+}
+
+.count{
+ color:#999;
+ font-size:12px;
+ margin-bottom:13px;
+}
+
+.loader{
+ padding:25px;
+ text-align:center;
+ color:#aaa;
+}
+
+.small{
+ color:#9293a3;
+ font-size:11px;
+ line-height:1.6;
+}
+
+@media(max-width:700px){
+ main{grid-template-columns:1fr}
+ aside{
+  border-right:0;
+  border-bottom:1px solid #292a35;
+ }
+ .content{padding:14px}
+ .toolbar input{min-width:100%}
+ .player{aspect-ratio:16/9}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">IPTV<span>.</span></div>
+ <div class="status" id="status">ЗАПУСК</div>
+</header>
+
+<main>
+
+<aside>
+
+<button class="primary" onclick="loadDefault()">
+📺 Загрузить телеканалы
+</button>
+
+<button class="primary" onclick="document.getElementById('file').click()">
+＋ Открыть M3U
+</button>
+
+<input type="file" id="file" class="file" accept=".m3u,.m3u8,.txt">
+
+<input id="playlistUrl" placeholder="Ссылка на M3U">
+
+<button class="primary" style="margin-top:9px" onclick="loadUrl()">
+Загрузить ссылку
+</button>
+
+<h3>КАТЕГОРИИ</h3>
+
+<div id="categories">
+<button class="category active" onclick="filterGroup('Все')">
+Все каналы
+</button>
+</div>
+
+<h3>ПЛЕЙЛИСТ</h3>
+
+<div id="playlistInfo" class="small">
+Каталог не загружен
+</div>
+
+<button onclick="clearPlaylist()" style="width:100%;margin-top:14px">
+Очистить список
+</button>
+
+<h3>ИСТОЧНИК</h3>
+<div class="small">
+IPTV-org<br>
+Публичный каталог каналов
+</div>
+
+</aside>
+
+<section class="content">
+
+<div class="toolbar">
+
+<input
+ id="search"
+ placeholder="Поиск телеканала..."
+ oninput="renderChannels()"
+>
+
+<select id="country" onchange="renderChannels()">
+<option value="Все">Все страны</option>
+</select>
+
+<button onclick="showFavorites()">
+★ Избранное
+</button>
+
+<button onclick="loadDefault()">
+↻
+</button>
+
+</div>
+
+<h2 class="section-title">Прямой эфир</h2>
+
+<div class="player">
+<video id="video" controls playsinline></video>
+</div>
+
+<div class="now" id="now">
+Выбери телеканал для просмотра
+</div>
+
+<h2 class="section-title">Телеканалы</h2>
+
+<div class="count" id="count">
+Каналы не загружены
+</div>
+
+<div class="channel-grid" id="channels">
+<div class="empty">
+Загружаем каталог телеканалов...
+</div>
+</div>
+
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+const PLAYLIST_URL =
+"https://iptv-org.github.io/iptv/index.m3u";
+
+let channels=[];
+let currentGroup="Все";
+let currentChannel=null;
+let hls=null;
+let favorites=[];
+let loading=false;
+let requestController=null;
+
+const video=document.getElementById("video");
+
+try{
+ favorites=JSON.parse(
+  localStorage.getItem("iptv_favorites")||"[]"
+ );
+
+ if(!Array.isArray(favorites))favorites=[];
+}catch(e){
+ favorites=[];
+}
+
+function status(text){
+ document.getElementById("status").textContent=text;
+}
+
+function parseM3U(text){
+
+ const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/);
+ const result=[];
+ let info=null;
+
+ for(const raw of lines){
+
+  const line=raw.trim();
+
+  if(!line)continue;
+
+  if(line.startsWith("#EXTINF:")){
+
+   const comma=line.indexOf(",");
+   const name=comma>=0
+    ?line.substring(comma+1).trim()
+    :"Без названия";
+
+   const header=comma>=0
+    ?line.substring(0,comma)
+    :line;
+
+   const data={};
+
+   const regex=/([\w-]+)="([^"]*)"/g;
+   let match;
+
+   while((match=regex.exec(header))!==null){
+    data[match[1]]=match[2];
+   }
+
+   info={
+    name:name||"Без названия",
+    group:data["group-title"]||"Без категории",
+    logo:data["tvg-logo"]||"",
+    country:data["tvg-country"]||"Неизвестно",
+    id:data["tvg-id"]||""
+   };
+
+  }else if(!line.startsWith("#")&&info){
+
+   if(/^https?:\/\//i.test(line)){
+    result.push({
+     ...info,
+     url:line
+    });
+   }
+
+   info=null;
+  }
+ }
+
+ return result;
+}
+
+function stopPlayer(){
+
+ if(hls){
+  try{hls.destroy()}catch(e){}
+  hls=null;
+ }
+
+ video.pause();
+ video.removeAttribute("src");
+ video.load();
+}
+
+function setPlaylist(list){
+
+ channels=list;
+ currentGroup="Все";
+ currentChannel=null;
+
+ stopPlayer();
+
+ renderCategories();
+ renderCountries();
+ renderChannels();
+
+ document.getElementById("playlistInfo").textContent=
+  "Каналов: "+channels.length;
+
+ document.getElementById("now").textContent=
+  "Каталог загружен. Выбери телеканал.";
+
+ status("КАНАЛОВ: "+channels.length);
+}
+
+async function loadDefault(){
+
+ if(loading)return;
+
+ loading=true;
+
+ if(requestController){
+  requestController.abort();
+ }
+
+ requestController=new AbortController();
+
+ const buttonText=document.getElementById("now");
+
+ buttonText.textContent="Загружаем каталог телеканалов...";
+ status("ЗАГРУЗКА");
+
+ document.getElementById("channels").innerHTML=
+  '<div class="loader">Подключаемся к каталогу IPTV-org...</div>';
+
+ try{
+
+  const response=await fetch(PLAYLIST_URL,{
+   signal:requestController.signal,
+   cache:"no-cache"
+  });
+
+  if(!response.ok){
+   throw new Error("HTTP "+response.status);
+  }
+
+  const text=await response.text();
+
+  if(!text.includes("#EXTM3U")){
+   throw new Error("Некорректный M3U");
+  }
+
+  const list=parseM3U(text);
+
+  if(!list.length){
+   throw new Error("Каталог пуст");
+  }
+
+  setPlaylist(list);
+
+ }catch(error){
+
+  if(error.name==="AbortError")return;
+
+  status("ОШИБКА");
+
+  buttonText.textContent=
+   "Ошибка загрузки: "+error.message;
+
+  document.getElementById("channels").innerHTML=
+   '<div class="empty">Не удалось загрузить каталог.<br>'+
+   'Проверь интернет или попробуй другой источник.</div>';
+
+ }finally{
+  loading=false;
+ }
+}
+
+async function loadUrl(){
+
+ const url=document.getElementById("playlistUrl").value.trim();
+
+ if(!url){
+  alert("Введи ссылку на M3U");
+  return;
+ }
+
+ try{
+
+  status("ЗАГРУЗКА");
+
+  const response=await fetch(url);
+
+  if(!response.ok){
+   throw new Error("HTTP "+response.status);
+  }
+
+  const text=await response.text();
+  const list=parseM3U(text);
+
+  if(!list.length){
+   throw new Error("Каналы не найдены");
+  }
+
+  setPlaylist(list);
+
+ }catch(error){
+
+  status("ОШИБКА");
+
+  alert(
+   "Ошибка загрузки: "+error.message+
+   ". Возможно, сервер блокирует CORS."
+  );
+ }
+}
+
+document.getElementById("file").addEventListener(
+ "change",async function(e){
+
+  const file=e.target.files[0];
+
+  if(!file)return;
+
+  try{
+
+   const text=await file.text();
+   const list=parseM3U(text);
+
+   if(!list.length){
+    throw new Error("В файле нет каналов");
+   }
+
+   setPlaylist(list);
+
+  }catch(error){
+   alert(error.message);
+  }
+
+  e.target.value="";
+ }
+);
+
+function renderCategories(){
+
+ const root=document.getElementById("categories");
+ root.replaceChildren();
+
+ const groups=[
+  "Все",
+  ...new Set(channels.map(c=>c.group))
+ ];
+
+ groups.forEach(group=>{
+
+  const button=document.createElement("button");
+
+  button.className=
+   "category"+(currentGroup===group?" active":"");
+
+  button.textContent=
+   group==="Все"?"Все каналы":"▸ "+group;
+
+  button.onclick=()=>filterGroup(group);
+
+  root.appendChild(button);
+ });
+}
+
+function renderCountries(){
+
+ const select=document.getElementById("country");
+ const old=select.value;
+
+ select.replaceChildren();
+
+ const all=document.createElement("option");
+ all.value="Все";
+ all.textContent="Все страны";
+ select.appendChild(all);
+
+ const countries=[
+  ...new Set(
+   channels.flatMap(c=>
+    c.country.split(",").map(x=>x.trim())
+   ).filter(Boolean)
+  )
+ ].sort();
+
+ countries.forEach(country=>{
+
+  const option=document.createElement("option");
+
+  option.value=country;
+  option.textContent=country;
+
+  select.appendChild(option);
+ });
+
+ if([...select.options].some(o=>o.value===old)){
+  select.value=old;
+ }
+}
+
+function filterGroup(group){
+
+ currentGroup=group;
+
+ renderCategories();
+ renderChannels();
+}
+
+function showFavorites(){
+
+ currentGroup="Избранное";
+
+ renderCategories();
+ renderChannels();
+}
+
+function renderChannels(){
+
+ const root=document.getElementById("channels");
+ root.replaceChildren();
+
+ const search=
+  document.getElementById("search").value.toLowerCase();
+
+ const country=
+  document.getElementById("country").value;
+
+ const filtered=channels.filter(c=>{
+
+  const matchesSearch=
+   c.name.toLowerCase().includes(search);
+
+  const matchesCountry=
+   country==="Все"||
+   c.country.split(",").map(x=>x.trim()).includes(country);
+
+  const matchesGroup=
+   currentGroup==="Все"||
+   (currentGroup==="Избранное"
+    ?favorites.includes(c.url)
+    :c.group===currentGroup);
+
+  return matchesSearch&&matchesCountry&&matchesGroup;
+ });
+
+ document.getElementById("count").textContent=
+  "Показано каналов: "+filtered.length+
+  " из "+channels.length;
+
+ if(!filtered.length){
+
+  const empty=document.createElement("div");
+
+  empty.className="empty";
+  empty.textContent=
+   channels.length
+    ?"Ничего не найдено"
+    :"Загрузи каталог телеканалов";
+
+  root.appendChild(empty);
+  return;
+ }
+
+ const fragment=document.createDocumentFragment();
+
+ filtered.forEach(c=>{
+
+  const card=document.createElement("div");
+
+  card.className=
+   "channel"+(currentChannel===c?" selected":"");
+
+  if(c.logo){
+
+   const img=document.createElement("img");
+
+   img.src=c.logo;
+   img.alt="";
+   img.loading="lazy";
+   img.onerror=()=>img.remove();
+
+   card.appendChild(img);
+
+  }else{
+
+   const placeholder=document.createElement("div");
+
+   placeholder.className="placeholder";
+   placeholder.textContent="TV";
+
+   card.appendChild(placeholder);
+  }
+
+  const favorite=document.createElement("button");
+
+  favorite.className="favorite";
+  favorite.textContent=
+   favorites.includes(c.url)?"★":"☆";
+
+  favorite.onclick=e=>{
+   e.stopPropagation();
+   toggleFavorite(c);
+  };
+
+  const name=document.createElement("div");
+  name.className="channel-name";
+  name.textContent=c.name;
+
+  const group=document.createElement("div");
+  group.className="channel-group";
+  group.textContent=c.group;
+
+  card.append(favorite,name,group);
+
+  card.onclick=()=>playChannel(c);
+
+  fragment.appendChild(card);
+ });
+
+ root.appendChild(fragment);
+}
+
+function isHls(url){
+ return /\.m3u8(?:$|[?#])/i.test(url);
+}
+
+function playChannel(channel){
+
+ currentChannel=channel;
+
+ renderChannels();
+
+ stopPlayer();
+
+ document.getElementById("now").textContent=
+  "Загрузка: "+channel.name;
+
+ if(!/^https?:\/\//i.test(channel.url)){
+  document.getElementById("now").textContent=
+   "Некорректная ссылка";
+  return;
+ }
+
+ if(isHls(channel.url)){
+
+  if(window.Hls&&Hls.isSupported()){
+
+   hls=new Hls({
+    enableWorker:true,
+    lowLatencyMode:false
+   });
+
+   hls.loadSource(channel.url);
+   hls.attachMedia(video);
+
+   hls.on(Hls.Events.MANIFEST_PARSED,()=>{
+    video.play().catch(()=>{});
+   });
+
+   hls.on(Hls.Events.ERROR,(event,data)=>{
+
+    if(data.fatal){
+
+     document.getElementById("now").textContent=
+      "Ошибка воспроизведения. Источник недоступен.";
+
+     stopPlayer();
+    }
+   });
+
+  }else if(video.canPlayType("application/vnd.apple.mpegurl")){
+
+   video.src=channel.url;
+
+   video.play().catch(()=>{
+    document.getElementById("now").textContent=
+     "Не удалось запустить канал";
+   });
+
+  }else{
+
+   document.getElementById("now").textContent=
+    "Браузер не поддерживает HLS";
+  }
+
+ }else{
+
+  video.src=channel.url;
+
+  video.play().catch(()=>{
+   document.getElementById("now").textContent=
+    "Не удалось воспроизвести канал";
+  });
+ }
+
+ status("ПРОСМОТР");
+}
+
+function toggleFavorite(channel){
+
+ if(favorites.includes(channel.url)){
+
+  favorites=favorites.filter(x=>x!==channel.url);
+
+ }else{
+
+  favorites.push(channel.url);
+ }
+
+ try{
+  localStorage.setItem(
+   "iptv_favorites",
+   JSON.stringify(favorites)
+  );
+ }catch(e){}
+
+ renderChannels();
+}
+
+function clearPlaylist(){
+
+ if(!confirm("Очистить список телеканалов?"))return;
+
+ channels=[];
+ currentGroup="Все";
+ currentChannel=null;
+
+ stopPlayer();
+
+ renderCategories();
+ renderCountries();
+ renderChannels();
+
+ document.getElementById("playlistInfo").textContent=
+  "Каталог не загружен";
+
+ document.getElementById("now").textContent=
+  "Выбери источник телеканалов";
+
+ status("WEB PLAYER");
+}
+
+function init(){
+
+ renderCategories();
+ renderCountries();
+ renderChannels();
+
+ loadDefault();
+}
+
+document.addEventListener("DOMContentLoaded",init);
+
+</script>
+
+</body>
+</html>
